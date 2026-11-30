@@ -1,0 +1,40 @@
+goos: windows
+goarch: amd64
+pkg: batchscheduler/src/scheduler/resourcecache
+cpu: AMD Ryzen 5 5600H with Radeon Graphics
+BenchmarkNodeLatchAccounting/NodeLatch/same_node-4         	   91557	     13229 ns/op	    6336 B/op	      33 allocs/op
+BenchmarkNodeLatchAccounting/NodeLatch/shared_pairs-4      	  127543	      9009 ns/op	    6344 B/op	      33 allocs/op
+BenchmarkNodeLatchAccounting/NodeLatch/disjoint_pairs-4    	  257844	      5427 ns/op	    6344 B/op	      33 allocs/op
+PASS
+goos: windows
+goarch: amd64
+pkg: batchscheduler/src/scheduler/resourcecache
+cpu: AMD Ryzen 5 5600H with Radeon Graphics
+BenchmarkNodeLatchAccounting/NodeLatch/same_node-4         	  106687	     11878 ns/op	    6336 B/op	      33 allocs/op
+BenchmarkNodeLatchAccounting/NodeLatch/shared_pairs-4      	  113493	     10787 ns/op	    6344 B/op	      33 allocs/op
+BenchmarkNodeLatchAccounting/NodeLatch/disjoint_pairs-4    	  245822	      5509 ns/op	    6344 B/op	      33 allocs/op
+PASS
+goos: windows
+goarch: amd64
+pkg: batchscheduler/src/scheduler/resourcecache
+cpu: AMD Ryzen 5 5600H with Radeon Graphics
+BenchmarkNodeLatchAccounting/NodeLatch/same_node-4         	  112735	     18099 ns/op	    6336 B/op	      33 allocs/op
+BenchmarkNodeLatchAccounting/NodeLatch/shared_pairs-4      	  122239	     11629 ns/op	    6344 B/op	      33 allocs/op
+BenchmarkNodeLatchAccounting/NodeLatch/disjoint_pairs-4    	  184874	      7531 ns/op	    6344 B/op	      33 allocs/op
+PASS
+goos: windows
+goarch: amd64
+pkg: batchscheduler/src/scheduler/resourcecache
+cpu: AMD Ryzen 5 5600H with Radeon Graphics
+BenchmarkNodeLatchAccounting/NodeLatch/same_node-4         	   69859	     16902 ns/op	    6336 B/op	      33 allocs/op
+BenchmarkNodeLatchAccounting/NodeLatch/shared_pairs-4      	   79950	     14641 ns/op	    6344 B/op	      33 allocs/op
+BenchmarkNodeLatchAccounting/NodeLatch/disjoint_pairs-4    	  185887	      5814 ns/op	    6344 B/op	      33 allocs/op
+PASS
+goos: windows
+goarch: amd64
+pkg: batchscheduler/src/scheduler/resourcecache
+cpu: AMD Ryzen 5 5600H with Radeon Graphics
+BenchmarkNodeLatchAccounting/NodeLatch/same_node-4         	  103602	     14442 ns/op	    6336 B/op	      33 allocs/op
+BenchmarkNodeLatchAccounting/NodeLatch/shared_pairs-4      	  156274	      9859 ns/op	    6344 B/op	      33 allocs/op
+BenchmarkNodeLatchAccounting/NodeLatch/disjoint_pairs-4    	  221823	      7907 ns/op	    6344 B/op	      33 allocs/op
+PASS

@@ -17,13 +17,17 @@ func (c *Cache) Forget(unit workqueue.UnitKey, actionID string, members []workqu
 	if unit.ID == "" || actionID == "" {
 		return fmt.Errorf("Forget 缺少 Unit 或执行编号")
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.forget(unit, actionID, members)
+	uids := make([]types.UID, 0, len(members))
+	for _, ref := range members {
+		uids = append(uids, ref.UID)
+	}
+	g := c.lockResources(uids)
+	defer g.release()
+	return c.forget(g, unit, actionID, members)
 }
 
-// forget 在已持有资源锁时撤销暂占，供普通 Forget 和核查回收共用。
-func (c *Cache) forget(unit workqueue.UnitKey, actionID string, members []workqueue.PodRef) error {
+// forget 在已固定 Pod 归属、拿齐相关节点锁后撤销暂占，供普通 Forget 和回收共用。
+func (c *Cache) forget(g *resourceGuard, unit workqueue.UnitKey, actionID string, members []workqueue.PodRef) error {
 
 	// 第一段：查暂占明细，核对归属，再从对应节点副本中移除 Pod。
 	nodes := make(map[string]*framework.NodeInfo)
@@ -33,7 +37,11 @@ func (c *Cache) forget(unit workqueue.UnitKey, actionID string, members []workqu
 		if ref.Name == "" || ref.UID == "" {
 			return fmt.Errorf("Forget 成员缺少名称或 UID")
 		}
-		record, exists := c.assumed[ref.UID]
+		a := g.podAccount(ref.UID)
+		if a == nil {
+			continue
+		}
+		record, exists := a.assumed[ref.UID]
 		if !exists {
 			continue
 		}
@@ -45,10 +53,7 @@ func (c *Cache) forget(unit workqueue.UnitKey, actionID string, members []workqu
 		}
 		name := record.Pod.Spec.NodeName
 		if nodes[name] == nil {
-			current := c.nodes[name]
-			if current == nil {
-				return fmt.Errorf("Forget 找不到暂占 Pod %s 所在节点 %s 的资源账", ref.Name, name)
-			}
+			current := g.nodes.account(name).info
 			nodes[name] = current.SnapshotConcrete()
 		}
 		// 这里将pod移出去
@@ -61,15 +66,13 @@ func (c *Cache) forget(unit workqueue.UnitKey, actionID string, members []workqu
 
 	// 第二段：一起提交节点余额，并删除本次实际撤销的 Pod 索引和暂占记录。
 	for name, node := range nodes {
-		if node.Node() == nil && len(node.Pods) == 0 {
-			delete(c.nodes, name)
-		} else {
-			c.nodes[name] = node
-		}
+		g.nodes.account(name).info = node
 	}
 	for _, record := range pending {
-		delete(c.pods, record.Pod.UID)
-		delete(c.assumed, record.Pod.UID)
+		a := g.nodes.account(record.Pod.Spec.NodeName)
+		delete(a.pods, record.Pod.UID)
+		delete(a.assumed, record.Pod.UID)
+		c.podNodes.Delete(record.Pod.UID)
 	}
 	return nil
 }

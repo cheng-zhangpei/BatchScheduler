@@ -47,7 +47,7 @@ func TestBindingCheckKeepsOriginalDeadlineAndResources(t *testing.T) {
 		t.Fatal("真实绑定被重复记账，或被旧未绑定查询覆盖")
 	}
 	c.CompleteBindingChecks([]BindingCheckKey{key})
-	if len(c.BindingChecks()) != 1 || len(c.assumed) != 1 {
+	if len(c.BindingChecks()) != 1 || len(testAssumed(c)) != 1 {
 		t.Fatal("结束核查改变了另一成员的记录或暂占")
 	}
 }

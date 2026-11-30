@@ -40,7 +40,7 @@ func TestAssumePartialSkipsRejectedMemberAndContinues(t *testing.T) {
 				if result.Assumed[0].Pod.Name != "a" || result.Assumed[1].Pod.Name != "c" || result.Rejected[0].Assumption.Pod.Name != "b" || !errors.Is(result.Rejected[0].Err, want) {
 					t.Fatal("接纳范围或失败原因不准确")
 				}
-				if c.Snapshot().Nodes["node-a"].GetRequested().GetMilliCPU() != 3000 || len(c.assumed) != 2 || c.pods["b"] != nil {
+				if c.Snapshot().Nodes["node-a"].GetRequested().GetMilliCPU() != 3000 || len(testAssumed(c)) != 2 || testPods(c)["b"] != nil {
 					t.Fatal("拒绝的成员仍被记账，重复提交多扣资源，或漏掉后续可接纳成员")
 				}
 			}
@@ -55,7 +55,7 @@ func TestAssumePartialAllRejectedLeavesCacheUnchanged(t *testing.T) {
 	c.UpdateNode(node)
 	before := c.Snapshot()
 	result, err := c.AssumePartial(assumptionBatch())
-	if err != nil || len(result.Assumed) != 0 || len(result.Rejected) != 2 || !reflect.DeepEqual(before, c.Snapshot()) || len(c.assumed) != 0 {
+	if err != nil || len(result.Assumed) != 0 || len(result.Rejected) != 2 || !reflect.DeepEqual(before, c.Snapshot()) || len(testAssumed(c)) != 0 {
 		t.Fatalf("全拒绝应没有新增占用: %+v, %v", result, err)
 	}
 }
@@ -73,7 +73,7 @@ func TestAssumePartialOwnershipConflictDoesNotCommitNewMembers(t *testing.T) {
 	if _, err := c.AssumePartial(batch); err == nil {
 		t.Fatal("执行归属冲突不能被当作普通资源不足跳过")
 	}
-	if !reflect.DeepEqual(before, c.Snapshot()) || len(c.assumed) != 1 || c.pods["a"] != nil {
+	if !reflect.DeepEqual(before, c.Snapshot()) || len(testAssumed(c)) != 1 || testPods(c)["a"] != nil {
 		t.Fatal("归属冲突时提交了前面的新占用，或改变了其他执行的占用")
 	}
 }
@@ -103,7 +103,7 @@ func TestConcurrentPartialAssumeCannotOvercommit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if accepted != 1 || rejected != 1 || len(c.assumed) != 1 || c.Snapshot().Nodes["node-a"].GetRequested().GetMilliCPU() != 3000 {
+	if accepted != 1 || rejected != 1 || len(testAssumed(c)) != 1 || c.Snapshot().Nodes["node-a"].GetRequested().GetMilliCPU() != 3000 {
 		t.Fatal("并发 Partial 超卖了资源或没有报告被拒绝的成员")
 	}
 }

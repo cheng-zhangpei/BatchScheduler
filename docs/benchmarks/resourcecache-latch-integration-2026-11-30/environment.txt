@@ -1,0 +1,6 @@
+go version go1.25.10 windows/amd64
+GOMAXPROCS=4; repetitions=5; benchtime=1s; race=False; baseline=65a0e33; modes=Mutex NodeLatch
+
+Name                                            NumberOfCores NumberOfLogicalProcessors
+----                                            ------------- -------------------------
+AMD Ryzen 5 5600H with Radeon Graphics                      6                        12

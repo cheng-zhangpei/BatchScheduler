@@ -18,8 +18,8 @@ func (c *Cache) TrackBindingChecks(unit workqueue.UnitKey, actionID string, plan
 			return fmt.Errorf("绑定核查成员缺少 Pod 身份或原节点")
 		}
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	c.checksMu.Lock()
+	defer c.checksMu.Unlock()
 	for ref, node := range plan {
 		key := BindingCheckKey{Unit: unit, ActionID: actionID, Pod: ref}
 		if _, exists := c.bindingChecks[key]; !exists {
@@ -33,10 +33,10 @@ func (c *Cache) TrackBindingChecks(unit workqueue.UnitKey, actionID string, plan
 	return nil
 }
 
-// BindingChecks 取出待核查记录的副本；调用方拿到副本后再发 GET，不占着资源锁等网络。
+// BindingChecks 复制待核查元数据；读取它不会锁住节点资源账。
 func (c *Cache) BindingChecks() []BindingCheck {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
+	c.checksMu.Lock()
+	defer c.checksMu.Unlock()
 	checks := make([]BindingCheck, 0, len(c.bindingChecks))
 	for _, check := range c.bindingChecks {
 		checks = append(checks, check)
@@ -46,8 +46,8 @@ func (c *Cache) BindingChecks() []BindingCheck {
 
 // CompleteBindingChecks 在 Buffer 接住最终确认后移除核查记录，不调用 Forget。
 func (c *Cache) CompleteBindingChecks(keys []BindingCheckKey) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	c.checksMu.Lock()
+	defer c.checksMu.Unlock()
 	for _, key := range keys {
 		delete(c.bindingChecks, key)
 		delete(c.bindingCheckPods[key.Pod.UID], key)

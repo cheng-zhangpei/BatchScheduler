@@ -14,12 +14,17 @@ type Snapshot struct {
 
 // Snapshot 一次取出节点资源和已绑定成员，避免两次读取夹入新的资源变更。
 func (c *Cache) Snapshot() Snapshot {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	view := Snapshot{Nodes: c.snapshotNodes()}
-	for uid, pod := range c.pods {
-		if _, assumed := c.assumed[uid]; !assumed && view.Nodes[pod.Spec.NodeName] != nil {
-			view.BoundPods = append(view.BoundPods, pod.DeepCopy())
+	g := c.latch.acquireAll()
+	defer g.release()
+	view := Snapshot{Nodes: snapshotNodes(g)}
+	for _, entry := range g.entries {
+		if view.Nodes[entry.name] == nil {
+			continue
+		}
+		for uid, pod := range entry.account.pods {
+			if _, assumed := entry.account.assumed[uid]; !assumed {
+				view.BoundPods = append(view.BoundPods, pod.DeepCopy())
+			}
 		}
 	}
 	return view
@@ -29,17 +34,18 @@ func (c *Cache) Snapshot() Snapshot {
 // 还没收到 Node 的占位账不作为可调度节点；其中的 Pod 占用继续保留。
 // 与上游 Snapshot 一样，副本中的 Pod/Node 对象仍共享，只能读取。
 func (c *Cache) SnapshotNodeInfos() map[string]fwk.NodeInfo {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return c.snapshotNodes()
+	g := c.latch.acquireAll()
+	defer g.release()
+	return snapshotNodes(g)
 }
 
-// snapshotNodes 复制节点资源账，由已持有读锁的两个快照入口共用。
-func (c *Cache) snapshotNodes() map[string]fwk.NodeInfo {
-	nodes := make(map[string]fwk.NodeInfo, len(c.nodes))
-	for name, info := range c.nodes {
+// snapshotNodes 复制已全部锁住的节点账，两个快照入口都使用同一份锁集合。
+func snapshotNodes(g *nodeGuard) map[string]fwk.NodeInfo {
+	nodes := make(map[string]fwk.NodeInfo, len(g.entries))
+	for _, entry := range g.entries {
+		info := entry.account.info
 		if info.Node() != nil {
-			nodes[name] = info.Snapshot()
+			nodes[entry.name] = info.Snapshot()
 		}
 	}
 	return nodes

@@ -9,7 +9,6 @@ import (
 	"batchscheduler/src/workqueue"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
-	"k8s.io/kubernetes/pkg/scheduler/framework"
 )
 
 // Assumption 记录一个 Pod 在哪次执行中暂占了哪个节点。
@@ -24,14 +23,15 @@ type Assumption struct {
 // Cache 跨调度轮次保存节点总账、已记账 Pod 索引和暂占明细。
 // 它只管理资源占用；Buffer 仍通过 Report 维护执行进度。
 type Cache struct {
-	mu sync.RWMutex
-
-	// 节点名 → 资源总账。每个已绑定或暂占的 Pod 都在对应 NodeInfo 中计入一次。
-	nodes map[string]*framework.NodeInfo
-	// Pod UID → 已记入总账的 Pod。更新或删除时先找旧记录，才能撤销原来的占用。
-	pods map[types.UID]*corev1.Pod
-	// Pod UID → 暂占明细。Forget 从这里找到所属执行、目标节点和需要撤销的 Pod。
-	assumed map[types.UID]Assumption
+	// 每个节点的资源总账、Pod、暂占都由该节点的 latch 保护。
+	latch *nodeLatch
+	// UID → 节点名，只用于定位。Pod 的完整对象和暂占明细在节点账内。
+	podNodes sync.Map
+	// 同 UID 的操作先串行，再找节点并获取 latch，防止在不同节点重复记账。
+	// 固定条带避免给每个历史 Pod 永久保存一把锁。
+	podLocks [64]sync.Mutex
+	// 绑定核查和 LRU 是独立的元数据；同时操作资源时，先拿节点锁，再拿 checksMu。
+	checksMu sync.Mutex
 
 	// 超时核查分两处存：仍保留暂占的留在 bindingChecks；释放后的移到有界 LRU。
 	// bindingCheckPods 按 UID 找到核查记录，删除通知不用遍历所有待核查任务。
@@ -43,9 +43,7 @@ type Cache struct {
 // New 创建空资源账，由 informer 的初始事件填入节点和已有绑定。
 func New() *Cache {
 	return &Cache{
-		nodes:            make(map[string]*framework.NodeInfo),
-		pods:             make(map[types.UID]*corev1.Pod),
-		assumed:          make(map[types.UID]Assumption),
+		latch:            newNodeLatch(),
 		bindingChecks:    make(map[BindingCheckKey]BindingCheck),
 		bindingCheckPods: make(map[types.UID]map[BindingCheckKey]struct{}),
 		releasedChecks:   newBindingCheckHistory(DefaultBindingCheckPolicy().ReleasedCapacity),

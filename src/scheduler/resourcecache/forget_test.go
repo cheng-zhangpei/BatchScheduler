@@ -36,7 +36,7 @@ func TestForgetReleasesRequestedMembersAndCanRepeat(t *testing.T) {
 	}
 	info := c.Snapshot().Nodes["node-a"]
 	if info.GetRequested().GetMilliCPU() != 2000 || info.GetUsedPorts().CheckConflict("", "TCP", 8080) ||
-		len(c.assumed) != 1 || len(c.pods) != 1 || c.assumed[refs[1].UID].Pod == nil {
+		len(testAssumed(c)) != 1 || len(testPods(c)) != 1 || testAssumed(c)[refs[1].UID].Pod == nil {
 		t.Fatal("没有释放指定成员的原占用，或重复退账影响了其他成员")
 	}
 	if before.Nodes["node-a"].GetRequested().GetMilliCPU() != 4000 {
@@ -45,7 +45,7 @@ func TestForgetReleasesRequestedMembersAndCanRepeat(t *testing.T) {
 	if err := c.Forget(batch[1].Unit, batch[1].ActionID, []workqueue.PodRef{refs[1], refs[1]}); err != nil {
 		t.Fatal(err)
 	}
-	if c.Snapshot().Nodes["node-a"].GetRequested().GetMilliCPU() != 0 || len(c.pods) != 0 || len(c.assumed) != 0 {
+	if c.Snapshot().Nodes["node-a"].GetRequested().GetMilliCPU() != 0 || len(testPods(c)) != 0 || len(testAssumed(c)) != 0 {
 		t.Fatal("剩余成员没有清干净，或重复成员导致多退资源")
 	}
 }
@@ -65,7 +65,7 @@ func TestForgetKeepsConfirmedBinding(t *testing.T) {
 	}
 	view := c.Snapshot()
 	if view.Nodes["node-a"].GetRequested().GetMilliCPU() != 2000 || len(view.BoundPods) != 1 ||
-		view.BoundPods[0].UID != batch[0].Pod.UID || len(c.assumed) != 0 || len(c.pods) != 1 {
+		view.BoundPods[0].UID != batch[0].Pod.UID || len(testAssumed(c)) != 0 || len(testPods(c)) != 1 {
 		t.Fatal("Forget 删除了已经确认绑定的实际占用")
 	}
 }
@@ -93,7 +93,7 @@ func TestForgetWrongOwnerDoesNotPartiallyRelease(t *testing.T) {
 			if err := c.Forget(batch[0].Unit, batch[0].ActionID, refs); err == nil {
 				t.Fatal("没有拒绝其他执行或错误成员身份")
 			}
-			if !reflect.DeepEqual(c.Snapshot(), before) || len(c.assumed) != 2 || len(c.pods) != 2 {
+			if !reflect.DeepEqual(c.Snapshot(), before) || len(testAssumed(c)) != 2 || len(testPods(c)) != 2 {
 				t.Fatal("第二个成员归属错误时，仍释放了第一个成员")
 			}
 		})
@@ -111,7 +111,7 @@ func TestForgetAfterNodeDeletionClearsRemainingAccounting(t *testing.T) {
 	if err := c.Forget(batch[0].Unit, batch[0].ActionID, assumptionRefs(batch)); err != nil {
 		t.Fatal(err)
 	}
-	if len(c.nodes) != 0 || len(c.pods) != 0 || len(c.assumed) != 0 {
+	if testNodeCount(c) != 0 || len(testPods(c)) != 0 || len(testAssumed(c)) != 0 {
 		t.Fatal("节点已经删除时，遗留暂占没有清干净")
 	}
 }

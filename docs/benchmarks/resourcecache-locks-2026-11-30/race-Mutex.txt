@@ -1,0 +1,12 @@
+Round 1
+goos: windows
+goarch: amd64
+pkg: batchscheduler/src/scheduler/resourcecache
+cpu: AMD Ryzen 5 5600H with Radeon Graphics
+BenchmarkCacheLockWorkload/32nodes_512pods/binding_only-4         	      32	   6218356 ns/op	       626.5 assume-avg-us	       509.3 assume-p50-us	      1528 assume-p95-us	      2015 assume-p99-us	         0 pod-events/unit	      5292 snapshot-avg-us	      4535 snapshot-p50-us	      8034 snapshot-p95-us	      8042 snapshot-p99-us	       161.2 units/s	 1315300 B/op	    2784 allocs/op
+BenchmarkCacheLockWorkload/32nodes_512pods/events8-4              	      32	   6148253 ns/op	       617.7 assume-avg-us	       998.4 assume-p50-us	      1507 assume-p95-us	      1525 assume-p99-us	         8.000 pod-events/unit	      4821 snapshot-avg-us	      4517 snapshot-p50-us	      7042 snapshot-p95-us	      7609 snapshot-p99-us	       163.2 units/s	 1362582 B/op	    2967 allocs/op
+BenchmarkCacheLockWorkload/32nodes_512pods/events64-4             	      32	   7498919 ns/op	       587.1 assume-avg-us	       519.4 assume-p50-us	      1509 assume-p95-us	      2003 assume-p99-us	        64.00 pod-events/unit	      4201 snapshot-avg-us	      4009 snapshot-p50-us	      5530 snapshot-p95-us	      6786 snapshot-p99-us	       133.5 units/s	 1730472 B/op	    4299 allocs/op
+BenchmarkCacheLockWorkload/128nodes_4096pods/binding_only-4       	      32	  33173841 ns/op	       650.8 assume-avg-us	      1001 assume-p50-us	      1506 assume-p95-us	      1550 assume-p99-us	         0 pod-events/unit	     32389 snapshot-avg-us	     29893 snapshot-p50-us	     48546 snapshot-p95-us	     48757 snapshot-p99-us	        30.12 units/s	 9654221 B/op	   17890 allocs/op
+BenchmarkCacheLockWorkload/128nodes_4096pods/events8-4            	      32	  31657119 ns/op	       266.7 assume-avg-us	         0 assume-p50-us	      1003 assume-p95-us	      1010 assume-p99-us	         8.000 pod-events/unit	     30814 snapshot-avg-us	     29582 snapshot-p50-us	     36614 snapshot-p95-us	     42665 snapshot-p99-us	        31.60 units/s	 9703072 B/op	   18074 allocs/op
+BenchmarkCacheLockWorkload/128nodes_4096pods/events64-4           	      32	  37536834 ns/op	       365.1 assume-avg-us	         0 assume-p50-us	      1014 assume-p95-us	      1124 assume-p99-us	        64.00 pod-events/unit	     34267 snapshot-avg-us	     33087 snapshot-p50-us	     43095 snapshot-p95-us	     44954 snapshot-p99-us	        26.64 units/s	10071307 B/op	   19405 allocs/op
+PASS

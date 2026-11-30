@@ -9,7 +9,7 @@ import (
 
 // bindingCheckHistory 保存已经释放暂占的旧执行记录，最近使用的放在队头。
 // 它不保存待核查记录，不修改节点资源账，也不决定 Buffer 如何结束 Pending。
-// 接入 Cache 后，由 Cache.mu 保护这里的读写；查询会调整 LRU 顺序，也需要写锁。
+// 接入 Cache 后，由 Cache.checksMu 保护这里的读写；查询也会调整 LRU 顺序。
 type bindingCheckHistory struct {
 	capacity int
 	order    *list.List
@@ -76,8 +76,8 @@ func (h *bindingCheckHistory) remove(key BindingCheckKey) {
 
 // SetBindingHistoryCapacity 在启动时设置历史容量，缩小时按 LRU 顺序淘汰。
 func (c *Cache) SetBindingHistoryCapacity(capacity int) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	c.checksMu.Lock()
+	defer c.checksMu.Unlock()
 	h := c.releasedChecks
 	h.capacity = max(0, capacity)
 	for h.order.Len() > h.capacity {

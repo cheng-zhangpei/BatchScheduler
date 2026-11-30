@@ -1,0 +1,12 @@
+goos: windows
+goarch: amd64
+pkg: batchscheduler/src/scheduler/resourcecache
+cpu: AMD Ryzen 5 5600H with Radeon Graphics
+BenchmarkNodeLatchAccounting/GlobalMutex/same_node-4         	      32	     67275 ns/op	    6928 B/op	      32 allocs/op
+BenchmarkNodeLatchAccounting/GlobalMutex/shared_pairs-4      	      32	     48453 ns/op	    7106 B/op	      32 allocs/op
+BenchmarkNodeLatchAccounting/GlobalMutex/disjoint_pairs-4    	      32	     55759 ns/op	    7263 B/op	      32 allocs/op
+BenchmarkNodeLatchAccounting/NodeLatch/same_node-4           	      32	    101547 ns/op	    7026 B/op	      35 allocs/op
+BenchmarkNodeLatchAccounting/NodeLatch/shared_pairs-4        	      32	     42175 ns/op	    7140 B/op	      35 allocs/op
+BenchmarkNodeLatchAccounting/NodeLatch/disjoint_pairs-4      	      32	     76141 ns/op	    7357 B/op	      35 allocs/op
+PASS
+ok  	batchscheduler/src/scheduler/resourcecache	8.257s

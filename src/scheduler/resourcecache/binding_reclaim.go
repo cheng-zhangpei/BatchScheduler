@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"batchscheduler/src/workqueue"
+	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/types"
 )
 
 // BindingReclamation 区分真实绑定和按核查策略释放的成员。
@@ -17,14 +19,20 @@ type BindingReclamation struct {
 	Mismatched bool // 有成员实际绑定到了原计划以外的节点。
 }
 
-// ReclaimBindingChecks 在一把资源锁内复核整轮、Forget 未绑定成员、保存历史。
+// ReclaimBindingChecks 拿齐相关节点锁，再复核整轮、Forget 未绑定成员、保存历史。
 // 原截止时间到了就回收，不等额外 GET；已经确认的真实绑定仍转入 Bound。
 func (c *Cache) ReclaimBindingChecks(keys []BindingCheckKey, now time.Time) (BindingReclamation, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	if len(keys) == 0 {
 		return BindingReclamation{}, nil
 	}
+	uids := make([]types.UID, 0, len(keys))
+	for _, key := range keys {
+		uids = append(uids, key.Pod.UID)
+	}
+	g := c.lockResources(uids)
+	defer g.release()
+	c.checksMu.Lock()
+	defer c.checksMu.Unlock()
 	first := keys[0]
 	result := BindingReclamation{Ready: true}
 	var forget []workqueue.PodRef
@@ -36,8 +44,13 @@ func (c *Cache) ReclaimBindingChecks(keys []BindingCheckKey, now time.Time) (Bin
 		if key.Unit != first.Unit || key.ActionID != first.ActionID {
 			return BindingReclamation{}, fmt.Errorf("绑定回收只能处理同一次执行")
 		}
-		pod := c.pods[key.Pod.UID]
-		assumption, assumed := c.assumed[key.Pod.UID]
+		var pod *corev1.Pod
+		var assumption Assumption
+		var assumed bool
+		if a := g.podAccount(key.Pod.UID); a != nil {
+			pod = a.pods[key.Pod.UID]
+			assumption, assumed = a.assumed[key.Pod.UID]
+		}
 		if !assumed && pod != nil && pod.Spec.NodeName != "" && check.State != BindingCheckGone {
 			result.Bound = append(result.Bound, key.Pod)
 			result.Mismatched = result.Mismatched || pod.Spec.NodeName != check.NodeName
@@ -59,7 +72,7 @@ func (c *Cache) ReclaimBindingChecks(keys []BindingCheckKey, now time.Time) (Bin
 		}
 		result.Released = append(result.Released, key.Pod)
 	}
-	if err := c.forget(first.Unit, first.ActionID, forget); err != nil {
+	if err := c.forget(g, first.Unit, first.ActionID, forget); err != nil {
 		return BindingReclamation{}, err
 	}
 	for _, ref := range result.Released {

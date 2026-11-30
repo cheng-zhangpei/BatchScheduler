@@ -48,15 +48,20 @@ func (c *Cache) assume(batch []Assumption, partial bool) (AssumeResult, error) {
 	if err != nil {
 		return AssumeResult{}, err
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	uids, targets := make([]types.UID, 0, len(prepared)), make([]string, 0, len(prepared))
+	for _, record := range prepared {
+		uids = append(uids, record.Pod.UID)
+		targets = append(targets, record.Pod.Spec.NodeName)
+	}
+	g := c.lockResources(uids, targets...)
+	defer g.release()
 
 	// 第一段：在最新资源账的副本上累计试放。Atomic 遇到失败整批不写，Partial 跳过放不下的成员。
 	nodes := make(map[string]*framework.NodeInfo)
 	pending := make([]Assumption, 0, len(prepared))
 	var result AssumeResult
 	for _, record := range prepared {
-		recorded, err := c.alreadyAssumed(record)
+		recorded, err := alreadyAssumed(g, record)
 		if err != nil {
 			return AssumeResult{}, err
 		}
@@ -64,7 +69,7 @@ func (c *Cache) assume(batch []Assumption, partial bool) (AssumeResult, error) {
 			result.Assumed = append(result.Assumed, record)
 			continue
 		}
-		if err := c.tryAssumption(record, nodes); err != nil {
+		if err := tryAssumption(g, record, nodes); err != nil {
 			if partial && (errors.Is(err, ErrAssumeNoFit) || errors.Is(err, ErrAssumeNodeMissing)) {
 				result.Rejected = append(result.Rejected, AssumeRejection{Assumption: record, Err: err})
 				continue
@@ -76,25 +81,27 @@ func (c *Cache) assume(batch []Assumption, partial bool) (AssumeResult, error) {
 	}
 
 	// 第二段：把实际接纳部分一起写入节点总账、Pod 索引和暂占明细。
-	// 读取快照和 informer 更新使用同一把锁，只会看见提交前或提交后的完整结果。
+	// 涉及节点的锁拿齐后才提交；Snapshot 也拿齐节点锁，只会读到整批提交前或后的账。
 	if len(pending) > 0 {
 		for name, node := range nodes {
-			c.nodes[name] = node
+			g.nodes.account(name).info = node
 		}
 	}
 	for _, record := range pending {
-		c.pods[record.Pod.UID] = record.Pod
-		c.assumed[record.Pod.UID] = record
+		a := g.nodes.account(record.Pod.Spec.NodeName)
+		a.pods[record.Pod.UID] = record.Pod
+		a.assumed[record.Pod.UID] = record
+		c.podNodes.Store(record.Pod.UID, record.Pod.Spec.NodeName)
 	}
 	return result, nil
 }
 
 // tryAssumption 只改本批次的节点副本。成功占用会参与后一个成员的检查。
-func (c *Cache) tryAssumption(record Assumption, nodes map[string]*framework.NodeInfo) error {
+func tryAssumption(g *resourceGuard, record Assumption, nodes map[string]*framework.NodeInfo) error {
 	pod := record.Pod
 	if nodes[pod.Spec.NodeName] == nil {
-		current := c.nodes[pod.Spec.NodeName]
-		if current == nil || current.Node() == nil {
+		current := g.nodes.account(pod.Spec.NodeName).info
+		if current.Node() == nil {
 			return fmt.Errorf("%w: %s", ErrAssumeNodeMissing, pod.Spec.NodeName)
 		}
 		nodes[pod.Spec.NodeName] = current.SnapshotConcrete()
@@ -144,13 +151,14 @@ func prepareAssumptions(batch []Assumption) ([]Assumption, error) {
 
 // alreadyAssumed 让相同执行、相同 Pod 计划的重复调用沿用原占用。
 // 其他执行不能覆盖它；同一执行也不能偷偷改变节点或资源需求。
-// 调用者已经持有写锁。
-func (c *Cache) alreadyAssumed(record Assumption) (bool, error) {
+// 调用者已经锁住 UID 的归属和相关节点。
+func alreadyAssumed(g *resourceGuard, record Assumption) (bool, error) {
 	pod := record.Pod
-	if c.pods[pod.UID] == nil {
+	a := g.podAccount(pod.UID)
+	if a == nil {
 		return false, nil
 	}
-	previous, assumed := c.assumed[pod.UID]
+	previous, assumed := a.assumed[pod.UID]
 	if assumed && previous.Unit == record.Unit && previous.ActionID == record.ActionID &&
 		previous.Pod.Name == pod.Name && previous.Pod.Namespace == pod.Namespace &&
 		apiequality.Semantic.DeepEqual(previous.Pod.Spec, pod.Spec) {

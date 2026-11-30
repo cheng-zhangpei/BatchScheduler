@@ -34,14 +34,14 @@ func TestAssumeBatchPublishesOnceAndKeepsIndependentPods(t *testing.T) {
 	}
 	view := c.Snapshot()
 	if view.Nodes["node-a"].GetRequested().GetMilliCPU() != 4000 || len(view.Nodes["node-a"].GetPods()) != 2 ||
-		len(view.BoundPods) != 0 || len(c.assumed) != 2 || len(c.pods) != 2 {
+		len(view.BoundPods) != 0 || len(testAssumed(c)) != 2 || len(testPods(c)) != 2 {
 		t.Fatal("批量暂占没有同时写入三份账，重复登记多扣资源，或被当成真实绑定")
 	}
 	if before.Nodes["node-a"].GetRequested().GetMilliCPU() != 0 {
 		t.Fatal("Assume 改变了已经取出的旧快照")
 	}
 	batch[0].Pod.Spec.Containers[0].Resources.Requests[corev1.ResourceCPU] = resource.MustParse("3")
-	if c.assumed["a"].Pod.Spec.Containers[0].Resources.Requests.Cpu().MilliValue() != 2000 {
+	if testAssumed(c)["a"].Pod.Spec.Containers[0].Resources.Requests.Cpu().MilliValue() != 2000 {
 		t.Fatal("暂占记录共享了调用方的可变 Pod")
 	}
 	if err := c.Assume(batch); err == nil {
@@ -83,11 +83,11 @@ func TestAssumeBatchFailureDoesNotLeavePartialAccounting(t *testing.T) {
 				}
 			}
 			before := c.Snapshot()
-			pods, assumed := len(c.pods), len(c.assumed)
+			pods, assumed := len(testPods(c)), len(testAssumed(c))
 			if err := c.Assume(batch); err == nil {
 				t.Fatal("无效或放不下的批次没有失败")
 			}
-			if !reflect.DeepEqual(c.Snapshot(), before) || len(c.pods) != pods || len(c.assumed) != assumed {
+			if !reflect.DeepEqual(c.Snapshot(), before) || len(testPods(c)) != pods || len(testAssumed(c)) != assumed {
 				t.Fatal("后面的成员失败时，前面的试放仍然改变了共享资源账")
 			}
 		})
@@ -112,7 +112,7 @@ func TestConcurrentAssumeBatchesCannotSpendSameResources(t *testing.T) {
 			successes++
 		}
 	}
-	if successes != 1 || c.Snapshot().Nodes["node-a"].GetRequested().GetMilliCPU() != 3000 || len(c.assumed) != 1 {
+	if successes != 1 || c.Snapshot().Nodes["node-a"].GetRequested().GetMilliCPU() != 3000 || len(testAssumed(c)) != 1 {
 		t.Fatal("两个批次重复消费了同一份节点资源")
 	}
 }

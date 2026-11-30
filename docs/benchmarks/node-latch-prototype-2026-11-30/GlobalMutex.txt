@@ -1,0 +1,40 @@
+goos: windows
+goarch: amd64
+pkg: batchscheduler/src/scheduler/resourcecache
+cpu: AMD Ryzen 5 5600H with Radeon Graphics
+BenchmarkNodeLatchAccounting/GlobalMutex/same_node-4         	   75958	     13558 ns/op	    6272 B/op	      30 allocs/op
+BenchmarkNodeLatchAccounting/GlobalMutex/shared_pairs-4      	  112800	     11153 ns/op	    6272 B/op	      30 allocs/op
+BenchmarkNodeLatchAccounting/GlobalMutex/disjoint_pairs-4    	  124820	     10695 ns/op	    6272 B/op	      30 allocs/op
+PASS
+goos: windows
+goarch: amd64
+pkg: batchscheduler/src/scheduler/resourcecache
+cpu: AMD Ryzen 5 5600H with Radeon Graphics
+BenchmarkNodeLatchAccounting/GlobalMutex/same_node-4         	  125139	     11075 ns/op	    6272 B/op	      30 allocs/op
+BenchmarkNodeLatchAccounting/GlobalMutex/shared_pairs-4      	   82208	     13551 ns/op	    6272 B/op	      30 allocs/op
+BenchmarkNodeLatchAccounting/GlobalMutex/disjoint_pairs-4    	  137821	      9953 ns/op	    6272 B/op	      30 allocs/op
+PASS
+goos: windows
+goarch: amd64
+pkg: batchscheduler/src/scheduler/resourcecache
+cpu: AMD Ryzen 5 5600H with Radeon Graphics
+BenchmarkNodeLatchAccounting/GlobalMutex/same_node-4         	  115839	     10549 ns/op	    6272 B/op	      30 allocs/op
+BenchmarkNodeLatchAccounting/GlobalMutex/shared_pairs-4      	  113806	     11687 ns/op	    6272 B/op	      30 allocs/op
+BenchmarkNodeLatchAccounting/GlobalMutex/disjoint_pairs-4    	  142945	     12914 ns/op	    6272 B/op	      30 allocs/op
+PASS
+goos: windows
+goarch: amd64
+pkg: batchscheduler/src/scheduler/resourcecache
+cpu: AMD Ryzen 5 5600H with Radeon Graphics
+BenchmarkNodeLatchAccounting/GlobalMutex/same_node-4         	   75345	     13677 ns/op	    6272 B/op	      30 allocs/op
+BenchmarkNodeLatchAccounting/GlobalMutex/shared_pairs-4      	   85490	     13068 ns/op	    6272 B/op	      30 allocs/op
+BenchmarkNodeLatchAccounting/GlobalMutex/disjoint_pairs-4    	   83352	     13613 ns/op	    6272 B/op	      30 allocs/op
+PASS
+goos: windows
+goarch: amd64
+pkg: batchscheduler/src/scheduler/resourcecache
+cpu: AMD Ryzen 5 5600H with Radeon Graphics
+BenchmarkNodeLatchAccounting/GlobalMutex/same_node-4         	  117352	     12659 ns/op	    6272 B/op	      30 allocs/op
+BenchmarkNodeLatchAccounting/GlobalMutex/shared_pairs-4      	   95702	     13397 ns/op	    6272 B/op	      30 allocs/op
+BenchmarkNodeLatchAccounting/GlobalMutex/disjoint_pairs-4    	   81994	     14612 ns/op	    6272 B/op	      30 allocs/op
+PASS

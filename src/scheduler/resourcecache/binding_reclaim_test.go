@@ -14,7 +14,7 @@ func TestBindingReclaimForgetsOnceAndObservesLateBinding(t *testing.T) {
 		if err != nil || !result.Ready || len(result.Released) != 2 || len(result.Bound) != 0 {
 			t.Fatalf("回收结果不正确: %+v, %v", result, err)
 		}
-		if len(c.assumed) != 0 || c.Snapshot().Nodes["node-a"].GetRequested().GetMilliCPU() != 0 || len(c.releasedChecks.entries) != 2 {
+		if len(testAssumed(c)) != 0 || c.Snapshot().Nodes["node-a"].GetRequested().GetMilliCPU() != 0 || len(c.releasedChecks.entries) != 2 {
 			t.Fatal("回收没有退账和保留历史，或重复处理导致资源错误")
 		}
 	}
@@ -71,7 +71,7 @@ func TestBindingReclaimPreservesAcknowledgedBindingsWithoutInformer(t *testing.T
 func TestBindingReclaimWaitsForDeadlineAndBoundsHistory(t *testing.T) {
 	c, _, keys, start := reclaimFixture(t)
 	result, err := c.ReclaimBindingChecks(keys, start.Add(29*time.Second))
-	if err != nil || result.Ready || len(c.assumed) != 2 || !c.releasedChecks.empty() {
+	if err != nil || result.Ready || len(testAssumed(c)) != 2 || !c.releasedChecks.empty() {
 		t.Fatal("预算未到期就修改了资源")
 	}
 	c.SetBindingHistoryCapacity(1)
