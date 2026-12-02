@@ -38,6 +38,10 @@ func run() error {
 	flag.StringVar(&loading.ExplicitPath, "kubeconfig", "", "连接虚拟机集群的 kubeconfig 路径")
 	historyPath := flag.String("history-db", ".batchscheduler/history.db", "调度成功记录的本地 BoltDB 文件")
 	executionConfig := execution.DefaultConfig()
+	placement := defaultPlacementConfig()
+	flag.StringVar(&placement.search, "placement-search", placement.search, "组放置搜索方式：beam 或 backtracking")
+	flag.IntVar(&placement.maxPlans, "placement-max-plans", placement.maxPlans, "保留的候选方案数量；beam 每层截断，backtracking 只限制终局方案")
+	flag.IntVar(&placement.maxStates, "placement-max-states", placement.maxStates, "backtracking 每次规划最多探索的状态数")
 	flag.IntVar(&executionConfig.MaxInFlight, "max-inflight", executionConfig.MaxInFlight, "调度及等待/正在绑定的最大轮数")
 	flag.IntVar(&executionConfig.BindWorkers, "bind-workers", executionConfig.BindWorkers, "后台绑定 worker 数量，不超过 max-inflight")
 	flag.DurationVar(&executionConfig.BindTimeout, "bind-timeout", executionConfig.BindTimeout, "一轮绑定的最长等待时间")
@@ -48,6 +52,10 @@ func run() error {
 	flag.DurationVar(&executionConfig.BindingCheckInterval, "bind-check-interval", executionConfig.BindingCheckInterval, "绑定截止时间及反馈重试的检查间隔")
 	flag.Parse()
 	if err := executionConfig.Validate(); err != nil {
+		return err
+	}
+	groupPlanner, err := placement.planner()
+	if err != nil {
 		return err
 	}
 	config, err := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(loading, &clientcmd.ConfigOverrides{}).ClientConfig()
@@ -86,6 +94,7 @@ func run() error {
 	queues.Views = observed.GroupViews
 	executionConfig.Client = client
 	executor := execution.NewExecutor(observed.GroupViews, resources, executionConfig)
+	executor.SetPlanner(groupPlanner)
 	center := buffer.NewBuffer(observed.GroupViews, store, newStagingHandlers(queues, observed.Nodes, executor))
 	executor.SetGroupContextReader(center)
 	executor.Report = center.Report

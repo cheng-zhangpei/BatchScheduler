@@ -33,6 +33,26 @@ The process waits for initial informer and resource-accounting synchronization b
 
 The client identity needs `get`, `list`, and `watch` for the observed resources and `create` on `pods/binding` in task namespaces. `KUBECONFIG` and default kubeconfig discovery are also supported.
 
+## Choosing the Placement Search
+
+The existing `beam` search remains the default. Select the independent backtracking plugin at startup:
+
+```sh
+go run ./src/cmd/batchscheduler \
+  --kubeconfig /path/to/kubeconfig \
+  --placement-search backtracking \
+  --placement-max-states 50000 \
+  --placement-max-plans 4
+```
+
+`--placement-max-plans` limits partial candidates at each beam layer, but only terminal candidates in backtracking. `--placement-max-states` limits visited backtracking states, rather than wall-clock time. Both implementations retain the communication priority and scoring rules.
+
+Backtracking selects members with fewer feasible nodes first, explores alternative assignments, and prunes infeasible branches or branches whose optimistic score cannot improve the retained results. Partial groups without communication links prioritize the number of admitted members before Pod scores.
+
+When the budget ends without a candidate, the scheduler reports `SearchBudgetExhausted` and leaves the attempt in Fail for a configuration change; it does not classify this as resource shortage or automatically repeat the same budget. If candidates exist, it can use the best found so far. A finite budget guarantees neither finding an existing solution nor global optimality. The PodGroup CRD is unchanged.
+
+See the [plugin design](../src/scheduler/plugins/backtracking/README.md) for the search and pruning contract.
+
 ## Run in Kubernetes
 
 The deployment manifest includes a namespace, service account, observation permissions, namespace-scoped binding permissions, and a single scheduler replica:

@@ -67,6 +67,9 @@ func executionFailure(err error) *group.FailureInfo {
 		failure := known.info
 		return &failure
 	}
+	if errors.Is(err, planner.ErrSearchBudgetExhausted) {
+		return &group.FailureInfo{Reason: workqueue.ReasonSearchBudgetExhausted, Message: err.Error()}
+	}
 	// 搜索没有找到方案，或 Assume 复核时方案已放不下，都等待相关调度条件变化。
 	if errors.Is(err, planner.ErrNoFeasiblePlan) || errors.Is(err, resourcecache.ErrAssumeNoFit) {
 		return &group.FailureInfo{Reason: workqueue.ReasonUnschedulable, Message: err.Error()}

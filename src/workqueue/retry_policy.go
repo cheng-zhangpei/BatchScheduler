@@ -30,12 +30,14 @@ const (
 
 // 下列分类不进入自动 Retry；未知分类同样默认拒绝，而不是“所有错误都重试”。
 const (
-	ReasonSchedulingError = "SchedulingError" // 原生 SchedulerError 未证明是临时故障，先留在 Fail 等进一步处理。
-	ReasonBindingUnknown  = "BindingUnknown"  // 留给缓冲区确认结果，不能重复绑定。
-	ReasonInvalidSpec     = "InvalidSpec"     // 修改声明或由 operator 重建后重新评估。
-	ReasonForbidden       = "Forbidden"       // 修复权限后显式重新评估，不定时空转。
-	ReasonObjectDeleted   = "ObjectDeleted"   // 清理旧身份；新 UID 是新对象。
-	ReasonRecoveryPending = "RecoveryPending" // 先完成清理/恢复，再重新分类。
+	// ReasonSearchBudgetExhausted 需要调整搜索预算或算法后再尝试，不按资源不足自动重试。
+	ReasonSearchBudgetExhausted = "SearchBudgetExhausted"
+	ReasonSchedulingError       = "SchedulingError" // 原生 SchedulerError 未证明是临时故障，先留在 Fail 等进一步处理。
+	ReasonBindingUnknown        = "BindingUnknown"  // 留给缓冲区确认结果，不能重复绑定。
+	ReasonInvalidSpec           = "InvalidSpec"     // 修改声明或由 operator 重建后重新评估。
+	ReasonForbidden             = "Forbidden"       // 修复权限后显式重新评估，不定时空转。
+	ReasonObjectDeleted         = "ObjectDeleted"   // 清理旧身份；新 UID 是新对象。
+	ReasonRecoveryPending       = "RecoveryPending" // 先完成清理/恢复，再重新分类。
 )
 
 type RetryCondition string
