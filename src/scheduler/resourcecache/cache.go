@@ -30,14 +30,13 @@ type Cache struct {
 	// 同 UID 的操作先串行，再找节点并获取 latch，防止在不同节点重复记账。
 	// 固定条带避免给每个历史 Pod 永久保存一把锁。
 	podLocks [64]sync.Mutex
-	// 绑定核查和 LRU 是独立的元数据；同时操作资源时，先拿节点锁，再拿 checksMu。
+	// 绑定核查是独立元数据；同时操作资源时，先拿节点锁，再拿 checksMu。
 	checksMu sync.Mutex
 
-	// 超时核查分两处存：仍保留暂占的留在 bindingChecks；释放后的移到有界 LRU。
+	// 核查记录保留到 Buffer 接住最终反馈；释放暂占后不另存历史。
 	// bindingCheckPods 按 UID 找到核查记录，删除通知不用遍历所有待核查任务。
 	bindingChecks    map[BindingCheckKey]BindingCheck
 	bindingCheckPods map[types.UID]map[BindingCheckKey]struct{}
-	releasedChecks   *bindingCheckHistory
 }
 
 // New 创建空资源账，由 informer 的初始事件填入节点和已有绑定。
@@ -46,6 +45,5 @@ func New() *Cache {
 		latch:            newNodeLatch(),
 		bindingChecks:    make(map[BindingCheckKey]BindingCheck),
 		bindingCheckPods: make(map[types.UID]map[BindingCheckKey]struct{}),
-		releasedChecks:   newBindingCheckHistory(DefaultBindingCheckPolicy().ReleasedCapacity),
 	}
 }

@@ -14,8 +14,8 @@ func TestBindingReclaimForgetsOnceAndObservesLateBinding(t *testing.T) {
 		if err != nil || !result.Ready || len(result.Released) != 2 || len(result.Bound) != 0 {
 			t.Fatalf("回收结果不正确: %+v, %v", result, err)
 		}
-		if len(testAssumed(c)) != 0 || c.Snapshot().Nodes["node-a"].GetRequested().GetMilliCPU() != 0 || len(c.releasedChecks.entries) != 2 {
-			t.Fatal("回收没有退账和保留历史，或重复处理导致资源错误")
+		if len(testAssumed(c)) != 0 || c.Snapshot().Nodes["node-a"].GetRequested().GetMilliCPU() != 0 {
+			t.Fatal("回收没有退账，或重复处理导致资源错误")
 		}
 	}
 	unbound := batch[0].Pod.DeepCopy()
@@ -23,16 +23,10 @@ func TestBindingReclaimForgetsOnceAndObservesLateBinding(t *testing.T) {
 	if err := c.UpdatePod(unbound); err != nil {
 		t.Fatal(err)
 	}
-	if len(c.releasedChecks.entries) != 2 {
-		t.Fatal("未绑定通知提前移除了历史")
-	}
 	replacement := batch[0].Pod.DeepCopy()
 	replacement.UID = "replacement"
 	if err := c.UpdatePod(replacement); err != nil {
 		t.Fatal(err)
-	}
-	if len(c.releasedChecks.entries) != 2 {
-		t.Fatal("同名新 UID 移除了旧记录")
 	}
 	if err := c.RemovePod(replacement); err != nil {
 		t.Fatal(err)
@@ -44,8 +38,8 @@ func TestBindingReclaimForgetsOnceAndObservesLateBinding(t *testing.T) {
 			}
 		}
 	}
-	if !c.releasedChecks.empty() || len(c.releasedChecks.byPod) != 0 || c.Snapshot().Nodes["node-a"].GetRequested().GetMilliCPU() != 4000 {
-		t.Fatal("晚到绑定没有补回占用、重复计账，或历史索引没清理")
+	if c.Snapshot().Nodes["node-a"].GetRequested().GetMilliCPU() != 4000 {
+		t.Fatal("晚到绑定没有补回占用，或重复计账")
 	}
 	c.CompleteBindingChecks(keys)
 	if len(c.bindingCheckPods) != 0 {
@@ -68,22 +62,39 @@ func TestBindingReclaimPreservesAcknowledgedBindingsWithoutInformer(t *testing.T
 	}
 }
 
-func TestBindingReclaimWaitsForDeadlineAndBoundsHistory(t *testing.T) {
+func TestBindingReclaimWaitsForDeadline(t *testing.T) {
 	c, _, keys, start := reclaimFixture(t)
 	result, err := c.ReclaimBindingChecks(keys, start.Add(29*time.Second))
-	if err != nil || result.Ready || len(testAssumed(c)) != 2 || !c.releasedChecks.empty() {
+	if err != nil || result.Ready || len(testAssumed(c)) != 2 {
 		t.Fatal("预算未到期就修改了资源")
 	}
-	c.SetBindingHistoryCapacity(1)
+	result, err = c.ReclaimBindingChecks(keys, start.Add(30*time.Second))
+	if err != nil || !result.Ready || len(result.Released) != 2 {
+		t.Fatal("到期后没有正常回收")
+	}
+	c.CompleteBindingChecks(keys)
+	if len(c.BindingChecks()) != 0 || len(c.bindingCheckPods) != 0 {
+		t.Fatal("反馈完成后核查记录没有清理")
+	}
+}
+
+// 反馈完成、旧执行核查记录已删除后，晚到绑定仍由正常 Informer 记账。
+func TestLateBindingAfterCompletedReclaimCountsOnce(t *testing.T) {
+	c, batch, keys, start := reclaimFixture(t)
 	if _, err := c.ReclaimBindingChecks(keys, start.Add(30*time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if len(c.releasedChecks.entries) != 1 || len(c.releasedChecks.byPod) != 1 {
-		t.Fatal("历史或 UID 索引超过容量")
+	c.CompleteBindingChecks(keys)
+	for _, a := range batch {
+		for range 2 {
+			if err := c.UpdatePod(a.Pod); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
-	c.SetBindingHistoryCapacity(0)
-	if !c.releasedChecks.empty() || len(c.releasedChecks.byPod) != 0 {
-		t.Fatal("缩容历史没有同步清理索引")
+	s := c.Snapshot()
+	if len(s.BoundPods) != 2 || s.Nodes["node-a"].GetRequested().GetMilliCPU() != 4000 || len(testAssumed(c)) != 0 || len(c.BindingChecks()) != 0 {
+		t.Fatal("晚到绑定依赖旧记录或重复记账")
 	}
 }
 

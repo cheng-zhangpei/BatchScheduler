@@ -19,7 +19,7 @@ type BindingReclamation struct {
 	Mismatched bool // 有成员实际绑定到了原计划以外的节点。
 }
 
-// ReclaimBindingChecks 拿齐相关节点锁，再复核整轮、Forget 未绑定成员、保存历史。
+// ReclaimBindingChecks 拿齐相关节点锁，再复核整轮、Forget 未绑定成员。
 // 原截止时间到了就回收，不等额外 GET；已经确认的真实绑定仍转入 Bound。
 func (c *Cache) ReclaimBindingChecks(keys []BindingCheckKey, now time.Time) (BindingReclamation, error) {
 	if len(keys) == 0 {
@@ -81,9 +81,8 @@ func (c *Cache) ReclaimBindingChecks(keys []BindingCheckKey, now time.Time) (Bin
 		if check.State == BindingCheckGone || check.State == BindingCheckReleased {
 			continue
 		}
-		check.State, check.ReleasedAt = BindingCheckReleased, now
+		check.State = BindingCheckReleased
 		c.bindingChecks[key] = check
-		c.releasedChecks.remember(check)
 	}
 	// 重试 Report 时保留相同成员顺序，Buffer 可以识别重复反馈。
 	sort.Slice(result.Released, func(i, j int) bool {

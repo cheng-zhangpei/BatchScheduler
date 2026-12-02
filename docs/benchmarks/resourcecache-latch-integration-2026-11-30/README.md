@@ -1,3 +1,5 @@
+> 2026-12-02：ForgetHistory/LRU 已移除，checksMu 现在只保护待核查与反馈记录。本文保留 11 月 30 日接入时的实现说明与测量数据，详见当前 [绑定说明](../../binding.md)。
+
 # ResourceCache 接入节点 latch
 
 latch 完全封装在 resourcecache 包内部，Cache 的公开方法签名保持不变。Informer、Executor、Buffer 不获取 latch，也不需要调整调用方式。

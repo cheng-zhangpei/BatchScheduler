@@ -26,17 +26,12 @@ func (c *Cache) ConfirmBoundMembers(unit workqueue.UnitKey, actionID string, mem
 			return fmt.Errorf("已确认成员 %s 的暂占属于其他执行", ref.Name)
 		}
 	}
-	c.checksMu.Lock()
-	defer c.checksMu.Unlock()
 	for _, ref := range members {
 		a := g.podAccount(ref.UID)
 		if a == nil {
 			continue
 		}
 		delete(a.assumed, ref.UID)
-		if pod := a.pods[ref.UID]; pod != nil && !c.releasedChecks.empty() {
-			c.releasedChecks.observeBound(pod)
-		}
 	}
 	return nil
 }
