@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	scheduling "batchscheduler/src/apis/scheduling/v1alpha1"
 	"batchscheduler/src/scheduler"
 	"batchscheduler/src/scheduler/planner"
 	corev1 "k8s.io/api/core/v1"
@@ -48,16 +49,7 @@ func (p *Plugin) placeLink(ctx context.Context, input scheduler.GroupScoreInput,
 					if candidate == nil {
 						continue
 					}
-					// 两端已经成功加入资源副本，再记这条关系的结果。
-					// 例：期望 Node(0)，实际 Zone(2)，降级步数就是 2；比期望更近记为 0。
-					depth := max(0, levelRank(level)-levelRank(l.Rule.PreferredLevel))
-					candidate.degradation = append(candidate.degradation, depth)
-					candidate.plan.Communication = append(candidate.plan.Communication, planner.CommunicationResult{Rule: l.Rule, ActualLevel: level})
-					// 靠近分是 3-rank：Node=3、Rack=2、Zone=1、Cluster=0。
-					// 当前关系乘自己的 Weight，再加到整套方案的通信分中。
-					candidate.plan.Scores.Communication.Value += int64(3-levelRank(level)) * int64(l.Rule.Weight)
-					candidate.plan.Scores.Communication.Message = "各关系权重 × 靠近分之和：Node=3、Rack=2、Zone=1、Cluster=0"
-					candidate.plan.Notes = append(candidate.plan.Notes, fmt.Sprintf("链路 %s：期望 %s，实际 %s，降级 %d 级", l.Rule.Name, l.Rule.PreferredLevel, level, depth))
+					recordLink(candidate, l, level)
 					candidates = append(candidates, candidate)
 					found++
 					if found == limit {
@@ -69,6 +61,16 @@ func (p *Plugin) placeLink(ctx context.Context, input scheduler.GroupScoreInput,
 	}
 	// 当前链路的所有成功扩展放在一起，选出供下一条链路继续使用的少量方案。
 	return keepTrials(candidates, limit), nil
+}
+
+// recordLink 在两端都放下后累计组分。期望 Node、实际 Zone 就记为降级两级。
+func recordLink(t *trial, l link, level scheduling.TopologyLevel) {
+	depth := max(0, levelRank(level)-levelRank(l.Rule.PreferredLevel))
+	t.degradation = append(t.degradation, depth)
+	t.plan.Communication = append(t.plan.Communication, planner.CommunicationResult{Rule: l.Rule, ActualLevel: level})
+	t.plan.Scores.Communication.Value += int64(3-levelRank(level)) * int64(l.Rule.Weight)
+	t.plan.Scores.Communication.Message = "各关系权重 × 靠近分之和：Node=3、Rack=2、Zone=1、Cluster=0"
+	t.plan.Notes = append(t.plan.Notes, fmt.Sprintf("链路 %s：期望 %s，实际 %s，降级 %d 级", l.Rule.Name, l.Rule.PreferredLevel, level, depth))
 }
 
 // tryLink 复制一套旧方案，然后先放 From，再在同一份资源账上放 To。

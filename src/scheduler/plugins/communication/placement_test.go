@@ -17,7 +17,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-func placementInput(t *testing.T, members, nodes int) scheduler.GroupScoreInput {
+func placementInput(t testing.TB, members, nodes int) scheduler.GroupScoreInput {
 	t.Helper()
 	input := scheduler.GroupScoreInput{Mode: workqueue.AllTogether, PodScores: make(map[workqueue.PodRef][]scheduler.NodeScore)}
 	for i := 0; i < members; i++ {

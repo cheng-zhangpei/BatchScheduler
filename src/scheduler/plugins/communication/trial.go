@@ -33,7 +33,26 @@ func newTrial(input scheduler.GroupScoreInput) *trial {
 // clone 从当前进度分出另一条选择：复制已选位置、当前资源占用、评分说明和降级记录。
 // 复制的是 t.nodes 中已经加过成员的资源账，不是重新读取最初的 input.NodeInfos。
 func (t *trial) clone() *trial {
-	copy := &trial{plan: t.plan, nodes: snapshotNodes(t.nodes)}
+	return t.copyWithNodes(snapshotNodes(t.nodes))
+}
+
+// cloneFor 只复制即将写入的节点账；其余节点由父子方案只读共享。
+// 例如要试 A、B 同放到 node-1，就复制一份 node-1 的账，让两次试放累计在一起。
+func (t *trial) cloneFor(names ...string) *trial {
+	nodes := maps.Clone(t.nodes)
+	for i, name := range names {
+		if i > 0 && name == names[0] {
+			continue
+		}
+		if node := t.nodes[name]; node != nil {
+			nodes[name] = node.Snapshot()
+		}
+	}
+	return t.copyWithNodes(nodes)
+}
+
+func (t *trial) copyWithNodes(nodes map[string]fwk.NodeInfo) *trial {
+	copy := &trial{plan: t.plan, nodes: nodes}
 	copy.plan.Placements = maps.Clone(t.plan.Placements)
 	copy.plan.Notes = append([]string(nil), t.plan.Notes...)
 	copy.plan.Communication = append([]planner.CommunicationResult(nil), t.plan.Communication...)

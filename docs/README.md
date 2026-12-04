@@ -25,6 +25,7 @@ The following documents are written in Chinese and follow the implementation by 
 | [Filtering](filter.md) | Native filter adapters and candidate nodes / 原生过滤适配与候选节点 |
 | [Pod scoring](score.md) | Native scores and group-planning input / 原生评分与组规划输入 |
 | [Communication placement](communication-placement.md) | Search expansion, cumulative accounting, ranking, and pruning / 搜索扩展、累计资源、排序与剪枝 |
+| [Adaptive Beam experiment](adaptive-beam.md) | Group placement with reserve branches / 组放置候补搜索 |
 | [Binding](binding.md) | Inflight, binding workers, API requests, and reports / Inflight、绑定 Worker、API 请求与报告 |
 | [Group context and history](group-context.md) | Group context, BoltDB records, and current placement / 组上下文、BoltDB 记录与当前放置 |
 
