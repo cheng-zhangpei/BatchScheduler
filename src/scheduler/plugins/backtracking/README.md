@@ -47,7 +47,7 @@ go run ./src/cmd/batchscheduler \
   --placement-max-plans 4
 ```
 
-默认 `--placement-search=beam` 仍选择原有 communication 插件。两套实现共用已有接口；配置选择在 main 的 placement.go 中完成，旧算法文件保持不变。
+默认 `--placement-search=adaptive-beam` 使用候补搜索。`beam` 选择原固定宽度插件，`backtracking` 选择本插件。配置入口位于 main 的 placement.go。
 
 无候选且预算耗尽时，Executor 将错误映射为 `SearchBudgetExhausted`，恢复后留在 Fail 等待调整预算或算法，不按资源不足自动重复尝试。候选中的 Notes 保存是否耗尽预算和访问状态数；通用 Planner 仍只输出选定的位置及 Unplaced，不另外扩展 Buffer 的反馈字段。
 

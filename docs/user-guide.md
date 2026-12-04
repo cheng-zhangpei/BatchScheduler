@@ -35,7 +35,9 @@ The client identity needs `get`, `list`, and `watch` for the observed resources 
 
 ## Choosing the Placement Search
 
-The existing `beam` search remains the default. Select the independent backtracking plugin at startup:
+The scheduler uses `adaptive-beam` by default. After each Pod has been scored, the group planner keeps four main placement candidates and four reserves per layer. Each reserve gets up to ten placement attempts per admission, within a shared budget of 512 attempts per group. The selected plan goes to Assume and then to the binding workers. See [how reserve placement works](adaptive-beam.md).
+
+Use `--placement-max-plans` to set the main width, `--placement-reserve-width` for reserve capacity, `--placement-reserve-attempts` for the reserve allowance, and `--placement-max-attempts` for the shared budget. The last three flags apply to `adaptive-beam`. Set `--placement-search beam` for the original fixed-width plugin. To use backtracking:
 
 ```sh
 go run ./src/cmd/batchscheduler \
@@ -45,7 +47,7 @@ go run ./src/cmd/batchscheduler \
   --placement-max-plans 4
 ```
 
-`--placement-max-plans` limits partial candidates at each beam layer, but only terminal candidates in backtracking. `--placement-max-states` limits visited backtracking states, rather than wall-clock time. Both implementations retain the communication priority and scoring rules.
+`--placement-max-plans` limits terminal candidates in backtracking. `--placement-max-states` limits the number of states visited by backtracking. All three strategies use communication priorities and topology scores.
 
 Backtracking selects members with fewer feasible nodes first, explores alternative assignments, and prunes infeasible branches or branches whose optimistic score cannot improve the retained results. Partial groups without communication links prioritize the number of admitted members before Pod scores.
 
@@ -193,7 +195,7 @@ Replace node names with those in your cluster. Locality is determined from node 
 
 ### How Plans Are Ranked
 
-The planner extends several candidate placements across the communication graph, checks cumulative resources and HostPorts, and retains a bounded set of alternatives. The default search retains up to four plans after each relationship or remaining member.
+The planner checks cumulative resources and HostPorts as it extends placements across the communication graph. After each relationship or remaining member, the default search keeps up to four main candidates and four reserves. A reserve can move into the main set at a later layer.
 
 Relationships are ordered by descending priority, then name. Plans are compared by:
 

@@ -35,7 +35,9 @@ go run ./src/cmd/batchscheduler \
 
 ## 选择组放置搜索方式
 
-默认使用现有的 `beam` 搜索；也可以在启动时选择独立的回溯插件：
+默认使用 `adaptive-beam`。Pod 评分完成后，组规划每层保留 4 个主方案和 4 个候补。候补每次入池有 10 次试放机会，全组共享 512 次试放上限。选中的计划交给 Assume 暂占，随后进入绑定流程。详见[候补搜索](adaptive-beam.md)。
+
+指定 `--placement-search beam` 可以使用原固定宽度插件。回溯插件的启动示例如下。
 
 ```sh
 go run ./src/cmd/batchscheduler \
@@ -47,15 +49,18 @@ go run ./src/cmd/batchscheduler \
 
 | 参数 | 默认值 | 含义 |
 |---|---|---|
-| `--placement-search` | `beam` | `beam` 或 `backtracking`，两套实现并存 |
-| `--placement-max-plans` | `4` | beam 每层保留的部分方案数；backtracking 只限制最终候选数量 |
+| `--placement-search` | `adaptive-beam` | 可选 adaptive-beam、beam、backtracking |
+| `--placement-max-plans` | `4` | 两种 Beam 的每层主候选数，或回溯搜索的最终候选数 |
+| `--placement-reserve-width` | `4` | adaptive-beam 每层最多保留的候补数，可设为 0 |
+| `--placement-reserve-attempts` | `10` | adaptive-beam 中候补每次入池的试放次数上限 |
+| `--placement-max-attempts` | `512` | adaptive-beam 每组的试放总上限，包含主搜索和候补 |
 | `--placement-max-states` | `50000` | backtracking 一轮最多访问的搜索状态数 |
 
-回溯插件优先处理可选节点少的成员，遇到失败会返回上层尝试其他节点，不因部分方案当前分低就提前截断。累计资源或端口不满足的分支直接回退；有足够终局候选后，用乐观评分上界剪掉不可能改进结果的分支。两种插件使用相同的通信优先级与评分目标。
+回溯插件优先处理可选节点少的成员，遇到失败会返回上层尝试其他节点，不因部分方案当前分低就提前截断。累计资源或端口不满足的分支直接回退；有足够终局候选后，用乐观评分上界剪掉不可能改进结果的分支。三种插件使用相同的通信优先级与评分目标。
 
 预算耗尽且尚无候选时，内部分类为 `SearchBudgetExhausted`，进入 Fail 等待调整预算或算法，不等同于资源不足，也不按同一预算自动重试。有候选时可使用当前最好方案，但有限预算不保证找到已有可行解或全局最优；状态数上限也不是硬时间上限。
 
-无通信声明的 Partial 会先尽量接纳更多成员，再比较 Pod 分。配置在启动时生效，不修改 PodGroup CRD。实现与剪枝说明见 [回溯插件](../src/scheduler/plugins/backtracking/README.md)。
+回溯插件对无通信声明的 Partial 优先比较接纳的成员数，再比较 Pod 分。配置在启动时生效，不修改 PodGroup CRD。实现与剪枝说明见 [回溯插件](../src/scheduler/plugins/backtracking/README.md)。
 
 ## 在 Kubernetes 中运行
 
@@ -197,7 +202,7 @@ kubectl label node node-b scheduling.batchscheduler.io/rack=rack-a --overwrite
 
 ### 方案比较方式
 
-默认的 beam Planner 沿通信图扩展多套候选放置，累计检查资源和 HostPort，并保留有限数量的备选。每条关系或剩余成员处理后，默认最多保留四套方案。
+默认规划器沿通信图逐层检查累计资源和 HostPort。每处理一条关系或一个剩余成员，最多保留四个主方案和四个候补；候补可以在后续层晋级。
 
 关系先按优先级降序排列，同优先级按名称排列。方案依次比较：
 

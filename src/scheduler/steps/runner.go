@@ -28,7 +28,7 @@ type Runner struct {
 }
 
 func NewRunner(views workqueue.GroupViewReader, resources *resourcecache.Cache) *Runner {
-	return &Runner{views: views, resources: resources, Planner: planner.Planner{Placement: communication.New()}, BindTimeout: 30 * time.Second, BindRequestTimeout: 3 * time.Second}
+	return &Runner{views: views, resources: resources, Planner: planner.Planner{Placement: communication.NewAdaptiveBeam()}, BindTimeout: 30 * time.Second, BindRequestTimeout: 3 * time.Second}
 }
 
 // Attempt 是正在执行的这一轮，执行结束后不长期保存。

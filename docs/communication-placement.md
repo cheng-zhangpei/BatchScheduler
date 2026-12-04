@@ -164,9 +164,9 @@ ConcentrationPlugin.Score 接口保留。若已产生额外集中分，但通信
 
 [scheduler/plugins](../src/scheduler/plugins/doc.go) 是实现目录，[planner/plugins.go](../src/scheduler/planner/plugins.go) 是接口定义。
 
-默认 Runner 接入 communication.New()。用户可以另写实现 LinkPlacementPlugin 的类型，在启动前通过 Executor.SetPlanner 替换；不需要让 Buffer 知道具体算法。
+当前 Runner 默认接入 [候补搜索](adaptive-beam.md)。下文的历史流程对应原固定宽度插件，可通过 `--placement-search beam` 选择。用户也可以在启动前通过 Executor.SetPlanner 替换插件。
 
-当前默认路径是：
+本节记录的早期执行路径是：
 
 ```text
 Executor → steps.PlanGroup → Planner.Plan → communication.Plugin.Place

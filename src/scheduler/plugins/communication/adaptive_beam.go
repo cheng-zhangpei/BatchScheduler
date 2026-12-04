@@ -26,7 +26,14 @@ type AdaptiveBeam struct {
 var _ planner.LinkPlacementPlugin = (*AdaptiveBeam)(nil)
 
 func NewAdaptiveBeam() *AdaptiveBeam {
-	return &AdaptiveBeam{Width: 4, ReserveWidth: 4, ReserveAttempts: 10, MaxAttempts: 50000}
+	return &AdaptiveBeam{Width: 4, ReserveWidth: 4, ReserveAttempts: 10, MaxAttempts: 512}
+}
+
+func (p *AdaptiveBeam) Validate() error {
+	if p.Width <= 0 || p.MaxAttempts <= 0 || p.ReserveWidth < 0 || p.ReserveAttempts < 0 || (p.ReserveWidth > 0 && p.ReserveAttempts == 0) {
+		return fmt.Errorf("候补搜索要求主宽度和总试放预算为正；候补宽度和次数不能为负，启用候补时次数须为正")
+	}
+	return nil
 }
 
 // Place 从一套空方案开始，先逐条放通信链路，再补没有链路的成员。
@@ -44,8 +51,8 @@ func (s *beamSearch) place(ctx context.Context) ([]planner.CandidatePlan, error)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if p.Width <= 0 || p.MaxAttempts <= 0 || p.ReserveWidth < 0 || p.ReserveAttempts < 0 || (p.ReserveWidth > 0 && p.ReserveAttempts == 0) {
-		return nil, fmt.Errorf("候补搜索的宽度或试放预算配置无效")
+	if err := p.Validate(); err != nil {
+		return nil, err
 	}
 	if len(input.Pods) == 0 {
 		return nil, fmt.Errorf("候补搜索缺少本轮成员")

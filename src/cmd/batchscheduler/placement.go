@@ -13,10 +13,12 @@ type placementConfig struct {
 	search    string
 	maxPlans  int
 	maxStates int
+	adaptive  communication.AdaptiveBeam
 }
 
 func defaultPlacementConfig() placementConfig {
-	return placementConfig{search: "beam", maxPlans: 4, maxStates: 50000}
+	defaults := communication.NewAdaptiveBeam()
+	return placementConfig{search: "adaptive-beam", maxPlans: defaults.Width, maxStates: 50000, adaptive: *defaults}
 }
 
 func (c placementConfig) planner() (planner.Planner, error) {
@@ -24,6 +26,12 @@ func (c placementConfig) planner() (planner.Planner, error) {
 		return planner.Planner{}, fmt.Errorf("placement-max-plans 和 placement-max-states 必须为正")
 	}
 	switch c.search {
+	case "adaptive-beam":
+		c.adaptive.Width = c.maxPlans
+		if err := c.adaptive.Validate(); err != nil {
+			return planner.Planner{}, err
+		}
+		return planner.Planner{Placement: &c.adaptive}, nil
 	case "beam":
 		plugin := communication.New()
 		plugin.MaxPlans = c.maxPlans
@@ -33,6 +41,6 @@ func (c placementConfig) planner() (planner.Planner, error) {
 		plugin.MaxPlans, plugin.MaxStates = c.maxPlans, c.maxStates
 		return planner.Planner{Placement: plugin}, nil
 	default:
-		return planner.Planner{}, fmt.Errorf("未知 placement-search %q，可选 beam 或 backtracking", c.search)
+		return planner.Planner{}, fmt.Errorf("未知 placement-search %q，可选 adaptive-beam、beam 或 backtracking", c.search)
 	}
 }
